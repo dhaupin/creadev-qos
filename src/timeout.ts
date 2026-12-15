@@ -30,8 +30,12 @@ export interface TimeoutOptions {
 
 /** Create AbortSignal with timeout */
 export function timeoutSignal(ms: number): AbortSignal {
+  const timeoutFn = (AbortSignal as unknown as { timeout?: (ms: number) => AbortSignal }).timeout;
+  if (typeof timeoutFn === 'function') return timeoutFn(ms);
   const controller = new AbortController();
-  setTimeout(() => controller.abort(), ms);
+  const handle = setTimeout(() => controller.abort(), ms);
+  // Do not pin a CLI/server process with the fallback timer.
+  (handle as unknown as { unref?: () => void }).unref?.();
   return controller.signal;
 }
 
@@ -65,24 +69,29 @@ export async function withTimeout<T>(
   }
 }
 
-/** Wrapper for fetch with timeout */
+/** Wrapper for fetch with timeout; preserves a caller-supplied signal */
 export async function fetchWithTimeout(
   url: string,
   options: RequestInit & { timeoutMs?: number } = {}
 ): Promise<Response> {
-  const { timeoutMs = 30000, ...fetchOptions } = options;
+  const { timeoutMs = 30000, signal: callerSignal, ...fetchOptions } = options;
   const controller = new AbortController();
-  
-  const fetchPromise = fetch(url, {
-    ...fetchOptions,
-    signal: controller.signal,
-  });
-  
+  const onAbort = () => controller.abort();
+
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort();
+    else callerSignal.addEventListener('abort', onAbort, { once: true });
+  }
+
   const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
-  
+
   try {
-    return await fetchPromise;
+    return await fetch(url, {
+      ...fetchOptions,
+      signal: controller.signal,
+    });
   } finally {
     clearTimeout(timeoutHandle);
+    callerSignal?.removeEventListener('abort', onAbort);
   }
 }

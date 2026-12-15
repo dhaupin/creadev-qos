@@ -27,9 +27,11 @@ export declare class Throttler {
     private options;
     private calls;
     private startTime;
+    private nextKey;
     constructor(options?: ThrottlerOptions);
     /** Throttle a function */
-    throttle<T extends (...args: any[]) => any>(fn: T): T;
+    throttle<T extends (...args: any[]) => any>(fn: T): (...args: Parameters<T>) => ReturnType<T> | undefined;
+    private prune;
     /** Clear all tracked calls */
     clear(): void;
     /** Get stats */

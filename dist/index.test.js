@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { withRetry, CircuitBreaker, calculateDelay, withTimeout, Throttler, Bulkhead } from '../src/index';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { withRetry, CircuitBreaker, calculateDelay, withTimeout, Throttler, Bulkhead, qosFetch, fetchWithTimeout, isSecureRequest, } from '../src/index';
 describe('calculateDelay', () => {
     it('calculates exponential backoff', () => {
         expect(calculateDelay(0, 1000, 30000, 2, false)).toBe(1000);
@@ -78,5 +78,123 @@ describe('Bulkhead', () => {
         const status = b.getStatus();
         expect(status.running).toBe(0);
         expect(status.queued).toBe(0);
+    });
+});
+describe('qosFetch', () => {
+    it('retries retryable HTTP statuses', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(new Response('', { status: 500 }))
+            .mockResolvedValueOnce(new Response('ok', { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const res = await qosFetch('https://example.com', { retries: 1, baseDelayMs: 1, timeout: 50 });
+        expect(res.status).toBe(200);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        vi.unstubAllGlobals();
+    });
+    it('returns the last response when retries are exhausted', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 503 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const res = await qosFetch('https://example.com', { retries: 1, baseDelayMs: 1, timeout: 50 });
+        expect(res.status).toBe(503);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        vi.unstubAllGlobals();
+    });
+    it('does not retry POST by default', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 500 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const res = await qosFetch('https://example.com', { method: 'POST', retries: 2, baseDelayMs: 1, timeout: 50 });
+        expect(res.status).toBe(500);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
+    });
+    it('retries POST when retryUnsafeMethods is true', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(new Response('', { status: 500 }))
+            .mockResolvedValueOnce(new Response('ok', { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const res = await qosFetch('https://example.com', {
+            method: 'POST', retryUnsafeMethods: true, retries: 1, baseDelayMs: 1, timeout: 50,
+        });
+        expect(res.status).toBe(200);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        vi.unstubAllGlobals();
+    });
+    it('accepts the timeout alias', async () => {
+        const fetchMock = vi.fn().mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }));
+        vi.stubGlobal('fetch', fetchMock);
+        await expect(qosFetch('https://example.com', { timeout: 10, retries: 0 })).rejects.toThrow();
+        vi.unstubAllGlobals();
+    });
+});
+describe('fetchWithTimeout', () => {
+    it('aborts when the caller signal aborts', async () => {
+        const controller = new AbortController();
+        const fetchMock = vi.fn().mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }));
+        vi.stubGlobal('fetch', fetchMock);
+        const p = fetchWithTimeout('https://example.com', { signal: controller.signal, timeoutMs: 1000 });
+        controller.abort();
+        await expect(p).rejects.toThrow();
+        vi.unstubAllGlobals();
+    });
+});
+describe('CircuitBreaker half-open', () => {
+    it('closes after successThreshold probes', async () => {
+        const b = new CircuitBreaker({ failureThreshold: 1, successThreshold: 2, resetTimeoutMs: 1 });
+        await expect(b.execute(() => Promise.reject(new Error('fail')))).rejects.toThrow();
+        expect(b.status).toBe('open');
+        await new Promise(r => setTimeout(r, 5));
+        expect(b.canExecute).toBe(true);
+        await b.execute(() => Promise.resolve('ok'));
+        await b.execute(() => Promise.resolve('ok'));
+        expect(b.status).toBe('closed');
+    });
+});
+describe('Bulkhead queue', () => {
+    it('drains queued calls', async () => {
+        const b = new Bulkhead({ concurrency: 1 });
+        const order = [];
+        const p1 = b.run(async () => {
+            await new Promise(r => setTimeout(r, 20));
+            order.push('a');
+            return 'a';
+        });
+        const p2 = b.run(async () => {
+            order.push('b');
+            return 'b';
+        });
+        await Promise.all([p1, p2]);
+        expect(order).toEqual(['a', 'b']);
+        expect(b.getStatus().running).toBe(0);
+        expect(b.getStatus().queued).toBe(0);
+    });
+    it('rejects non-positive concurrency', () => {
+        expect(() => new Bulkhead({ concurrency: 0 })).toThrow();
+    });
+});
+describe('Throttler keys', () => {
+    it('keeps same-named functions in separate buckets', () => {
+        const t = new Throttler({ limit: 1, window: 1000 });
+        let a = 0;
+        let b = 0;
+        const f1 = t.throttle(function same() { a++; });
+        const f2 = t.throttle(function same() { b++; });
+        f1();
+        f1();
+        f2();
+        f2();
+        expect(a).toBe(1);
+        expect(b).toBe(1);
+    });
+});
+describe('isSecureRequest', () => {
+    it('detects secure proxy headers case-insensitively', () => {
+        expect(isSecureRequest({ 'CF-Visitor': '{"scheme":"https"}' })).toBe(true);
+        expect(isSecureRequest({ 'x-forwarded-proto': 'https' })).toBe(true);
+        expect(isSecureRequest({ 'X-Forwarded-Proto': 'http' })).toBe(false);
+        expect(isSecureRequest({})).toBe(false);
     });
 });

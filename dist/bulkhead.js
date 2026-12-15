@@ -14,9 +14,11 @@ export class Bulkhead {
         this.running = 0;
         this.queue = [];
         this.startTime = Date.now();
-        this.options = {
-            concurrency: options.concurrency ?? 10,
-        };
+        const concurrency = options.concurrency ?? 10;
+        if (!Number.isInteger(concurrency) || concurrency < 1) {
+            throw new RangeError('concurrency must be a positive integer');
+        }
+        this.options = { concurrency };
     }
     /** Check if at capacity */
     isFull() {
@@ -24,31 +26,27 @@ export class Bulkhead {
     }
     /** Execute function, respecting concurrency limit */
     async run(fn) {
-        if (this.running >= this.options.concurrency) {
-            // Queue the call
-            return new Promise((resolve, reject) => {
-                this.queue.push({ fn, resolve, reject });
-            });
-        }
-        this.running++;
-        try {
-            const result = await fn();
-            return result;
-        }
-        finally {
-            this.running--;
-            // Process next from queue
-            if (this.queue.length > 0) {
-                const next = this.queue.shift();
-                this.running++;
+        return new Promise((resolve, reject) => {
+            this.queue.push({ fn, resolve, reject });
+            this.drain();
+        });
+    }
+    drain() {
+        while (this.running < this.options.concurrency && this.queue.length > 0) {
+            const next = this.queue.shift();
+            this.running++;
+            void (async () => {
                 try {
-                    const r = await next.fn();
-                    next.resolve(r);
+                    next.resolve(await next.fn());
                 }
-                catch (e) {
-                    next.reject(e);
+                catch (error) {
+                    next.reject(error);
                 }
-            }
+                finally {
+                    this.running--;
+                    this.drain();
+                }
+            })();
         }
     }
     /** Get current stats */

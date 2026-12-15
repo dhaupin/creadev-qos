@@ -89,6 +89,9 @@ export class CircuitBreaker {
     get canExecute() {
         if (this.state === 'closed')
             return true;
+        // Half-open admits probes until successThreshold closes it or one fails.
+        if (this.state === 'half-open')
+            return true;
         if (this.state === 'open' && Date.now() > this.nextAttempt) {
             this.state = 'half-open';
             this.successes = 0;
@@ -107,7 +110,7 @@ export class CircuitBreaker {
     /** Execute operation with circuit protection */
     async execute(operation) {
         if (!this.canExecute) {
-            throw new Error(`Circuit open. Retry after ${this.retryAfter}s`);
+            throw new Error(`Circuit open. Retry after ${this.retryAfter}ms`);
         }
         try {
             const result = await operation();
