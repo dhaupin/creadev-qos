@@ -28,6 +28,7 @@ export declare class Bulkhead {
     isFull(): boolean;
     /** Execute function, respecting concurrency limit */
     run<T>(fn: () => Promise<T>): Promise<T>;
+    private drain;
     /** Get current stats */
     getStatus(): BulkheadStats;
 }

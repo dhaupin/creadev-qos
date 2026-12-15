@@ -34,9 +34,11 @@ export class Bulkhead {
   private startTime = Date.now();
 
   constructor(options: BulkheadOptions = {}) {
-    this.options = {
-      concurrency: options.concurrency ?? 10,
-    };
+    const concurrency = options.concurrency ?? 10;
+    if (!Number.isInteger(concurrency) || concurrency < 1) {
+      throw new RangeError('concurrency must be a positive integer');
+    }
+    this.options = { concurrency };
   }
 
   /** Check if at capacity */
@@ -46,32 +48,26 @@ export class Bulkhead {
 
   /** Execute function, respecting concurrency limit */
   async run<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.running >= this.options.concurrency) {
-      // Queue the call
-      return new Promise<T>((resolve, reject) => {
-        this.queue.push({ fn, resolve, reject });
-      });
-    }
+    return new Promise<T>((resolve, reject) => {
+      this.queue.push({ fn, resolve, reject });
+      this.drain();
+    });
+  }
 
-    this.running++;
-    try {
-      const result = await fn();
-      return result;
-    } finally {
-      this.running--;
-      
-      // Process next from queue
-      if (this.queue.length > 0) {
-        const next = this.queue.shift()!;
-        this.running++;
-        
+  private drain(): void {
+    while (this.running < this.options.concurrency && this.queue.length > 0) {
+      const next = this.queue.shift()!;
+      this.running++;
+      void (async () => {
         try {
-          const r = await next.fn();
-          next.resolve(r);
-        } catch (e) {
-          next.reject(e as Error);
+          next.resolve(await next.fn());
+        } catch (error) {
+          next.reject(error as Error);
+        } finally {
+          this.running--;
+          this.drain();
         }
-      }
+      })();
     }
   }
 

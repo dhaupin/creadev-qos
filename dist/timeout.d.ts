@@ -30,7 +30,7 @@ export interface TimeoutOptions {
 export declare function timeoutSignal(ms: number): AbortSignal;
 /** Execute function with timeout */
 export declare function withTimeout<T>(operation: () => Promise<T>, options?: TimeoutOptions): Promise<T>;
-/** Wrapper for fetch with timeout */
+/** Wrapper for fetch with timeout; preserves a caller-supplied signal */
 export declare function fetchWithTimeout(url: string, options?: RequestInit & {
     timeoutMs?: number;
 }): Promise<Response>;
