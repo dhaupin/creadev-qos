@@ -30,6 +30,9 @@ export interface TimeoutOptions {
 
 /** Create AbortSignal with timeout */
 export function timeoutSignal(ms: number): AbortSignal {
+  if (!Number.isFinite(ms) || ms < 0) {
+    throw new RangeError('ms must be a finite number >= 0');
+  }
   const timeoutFn = (AbortSignal as unknown as { timeout?: (ms: number) => AbortSignal }).timeout;
   if (typeof timeoutFn === 'function') return timeoutFn(ms);
   const controller = new AbortController();
@@ -45,6 +48,9 @@ export async function withTimeout<T>(
   options: TimeoutOptions = {}
 ): Promise<T> {
   const ms = options.ms ?? 30000;
+  if (!Number.isFinite(ms) || ms < 0) {
+    throw new RangeError('ms must be a finite number >= 0');
+  }
   const message = options.message ?? `Operation timed out after ${ms}ms`;
   
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
@@ -75,6 +81,9 @@ export async function fetchWithTimeout(
   options: RequestInit & { timeoutMs?: number } = {}
 ): Promise<Response> {
   const { timeoutMs = 30000, signal: callerSignal, ...fetchOptions } = options;
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
+    throw new RangeError('timeoutMs must be a finite number >= 0');
+  }
   const controller = new AbortController();
   const onAbort = () => controller.abort();
 

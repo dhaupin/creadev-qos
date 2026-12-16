@@ -51,3 +51,9 @@ const res = await fetchWithTimeout(url, {
 
 `withTimeout` rejects the wrapper; `fetchWithTimeout` aborts the request. Use
 the latter when the request should stop consuming resources.
+
+## Input validation
+
+`timeoutSignal`, `withTimeout`, and `fetchWithTimeout` throw `RangeError` for
+a negative or non-finite timeout instead of scheduling an immediate or
+never-firing timer.

@@ -40,3 +40,10 @@ for runtimes where only headers are available.
 The comparison is exact: `X-Forwarded-Proto: https,http` returns `false`.
 Normalize comma-separated values at the proxy, or check the first token before
 calling this helper.
+
+## Recognised headers
+
+`isSecureRequest` checks `CF-Visitor`, `Forwarded` (`proto=`), and
+`X-Forwarded-Proto`/`X-Forwarded-Scheme`/`X-Scheme`, then the legacy
+`X-Forwarded-Ssl` and `Front-End-Https` (`on`/`1`/`https`). These headers are
+client-controlled unless a proxy overwrites them.

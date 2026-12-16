@@ -18,9 +18,12 @@
  */
 const PROTOCOL_HEADERS = [
     'CF-Visitor',
+    'Forwarded',
     'X-Forwarded-Proto',
     'X-Forwarded-Scheme',
     'X-Scheme',
+    'X-Forwarded-Ssl',
+    'Front-End-Https',
 ];
 /**
  * Check if original request was HTTPS.
@@ -47,6 +50,16 @@ export function isSecureRequest(headers) {
                 catch {
                     continue;
                 }
+            }
+            if (headerName === 'Forwarded') {
+                const first = value.split(',')[0];
+                const proto = first.split(';').map((p) => p.trim()).find((p) => /^proto=/i.test(p));
+                if (!proto)
+                    continue;
+                return proto.slice(6).replace(/^"|"$/g, '').toLowerCase() === 'https';
+            }
+            if (headerName === 'X-Forwarded-Ssl' || headerName === 'Front-End-Https') {
+                return ['on', '1', 'https'].includes(value.toLowerCase());
             }
             return value.toLowerCase() === 'https';
         }

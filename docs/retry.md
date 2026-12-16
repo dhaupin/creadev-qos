@@ -60,3 +60,10 @@ observability and tests.
 
 The breaker is per-instance and in-memory. It does not coordinate across
 processes or edge isolates.
+
+## Input validation
+
+`withRetry` throws `RangeError` when `retries` is negative or fractional, or
+when `baseDelayMs`, `maxDelayMs`, or `backoffMultiplier` is non-finite or out
+of range. `CircuitBreaker` accepts `halfOpenMaxCalls` (default 1) to cap
+concurrent probes while the circuit is half-open.

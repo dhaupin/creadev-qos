@@ -83,6 +83,19 @@ export async function withRetry<T>(
     retryableErrors = defaultRetryable,
   } = options;
 
+  if (!Number.isInteger(retries) || retries < 0) {
+    throw new RangeError('retries must be a non-negative integer');
+  }
+  if (!Number.isFinite(baseDelayMs) || baseDelayMs < 0) {
+    throw new RangeError('baseDelayMs must be a finite number >= 0');
+  }
+  if (!Number.isFinite(maxDelayMs) || maxDelayMs < 0) {
+    throw new RangeError('maxDelayMs must be a finite number >= 0');
+  }
+  if (!Number.isFinite(backoffMultiplier) || backoffMultiplier <= 0) {
+    throw new RangeError('backoffMultiplier must be a finite number > 0');
+  }
+
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -130,11 +143,14 @@ export interface CircuitBreakerOptions {
   successThreshold?: number;
   /** Open duration in ms (default: 30000) */
   resetTimeoutMs?: number;
+  /** Max concurrent half-open probes (default: 1) */
+  halfOpenMaxCalls?: number;
 }
 
 const DEFAULT_FAILURE_THRESHOLD = 5;
 const DEFAULT_SUCCESS_THRESHOLD = 3;
 const DEFAULT_RESET_TIMEOUT_MS = 30000;
+const DEFAULT_HALF_OPEN_MAX_CALLS = 1;
 
 type CircuitState = 'closed' | 'open' | 'half-open';
 
@@ -144,6 +160,7 @@ export class CircuitBreaker {
   private failures = 0;
   private successes = 0;
   private nextAttempt: number = 0;
+  private halfOpenCalls = 0;
   private options: Required<CircuitBreakerOptions>;
 
   constructor(options: CircuitBreakerOptions = {}) {
@@ -151,14 +168,18 @@ export class CircuitBreaker {
       failureThreshold: options.failureThreshold ?? DEFAULT_FAILURE_THRESHOLD,
       successThreshold: options.successThreshold ?? DEFAULT_SUCCESS_THRESHOLD,
       resetTimeoutMs: options.resetTimeoutMs ?? DEFAULT_RESET_TIMEOUT_MS,
+      halfOpenMaxCalls: options.halfOpenMaxCalls ?? DEFAULT_HALF_OPEN_MAX_CALLS,
     };
+    if (!Number.isInteger(this.options.halfOpenMaxCalls) || this.options.halfOpenMaxCalls < 1) {
+      throw new RangeError('halfOpenMaxCalls must be a positive integer');
+    }
   }
 
   /** Check if circuit allows execution */
   get canExecute(): boolean {
     if (this.state === 'closed') return true;
-    // Half-open admits probes until successThreshold closes it or one fails.
-    if (this.state === 'half-open') return true;
+    // Half-open admits at most halfOpenMaxCalls probes at once.
+    if (this.state === 'half-open') return this.halfOpenCalls < this.options.halfOpenMaxCalls;
     if (this.state === 'open' && Date.now() > this.nextAttempt) {
       this.state = 'half-open';
       this.successes = 0;
@@ -183,6 +204,9 @@ export class CircuitBreaker {
       throw new Error(`Circuit open. Retry after ${this.retryAfter}ms`);
     }
 
+    const probe = this.state === 'half-open';
+    if (probe) this.halfOpenCalls++;
+
     try {
       const result = await operation();
       this.onSuccess();
@@ -190,6 +214,8 @@ export class CircuitBreaker {
     } catch (error) {
       this.onFailure();
       throw error;
+    } finally {
+      if (probe) this.halfOpenCalls = Math.max(0, this.halfOpenCalls - 1);
     }
   }
 
@@ -199,6 +225,7 @@ export class CircuitBreaker {
       this.successes++;
       if (this.successes >= this.options.successThreshold) {
         this.state = 'closed';
+        this.halfOpenCalls = 0;
       }
     }
   }
@@ -220,5 +247,6 @@ export class CircuitBreaker {
     this.failures = 0;
     this.successes = 0;
     this.nextAttempt = 0;
+    this.halfOpenCalls = 0;
   }
 }
