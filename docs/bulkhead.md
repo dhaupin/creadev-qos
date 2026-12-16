@@ -37,3 +37,10 @@ await bulkhead.run(() => apiCall());
   processes.
 - `concurrency` must be a positive integer; the constructor throws `RangeError`
   otherwise.
+
+## Queue bound
+
+`new Bulkhead({ concurrency, maxQueue })` caps how many calls may wait.
+`maxQueue` defaults to 1000; `0` disables queueing so a call rejects as soon
+as all slots are busy. Excess calls reject with `BulkheadFullError` (exported
+from the package root) whose `queued` field reports the current depth.

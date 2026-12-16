@@ -4,6 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/qos)](https://www.npmjs.com/package/@creadev.org/qos)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Creadev](https://img.shields.io/badge/Creadev-creadev.org-6f42c1)](https://creadev.org)
 
 ## Install
 

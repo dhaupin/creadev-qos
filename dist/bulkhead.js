@@ -6,6 +6,13 @@
  * Limits concurrent executions, queues excess calls.
  * Useful for protecting APIs from overwhelming.
  */
+export class BulkheadFullError extends Error {
+    constructor(queued) {
+        super(`Bulkhead queue is full (${queued} waiting)`);
+        this.queued = queued;
+        this.name = 'BulkheadFullError';
+    }
+}
 /**
  * Bulkhead class - Concurrency limiting
  */
@@ -18,7 +25,11 @@ export class Bulkhead {
         if (!Number.isInteger(concurrency) || concurrency < 1) {
             throw new RangeError('concurrency must be a positive integer');
         }
-        this.options = { concurrency };
+        const maxQueue = options.maxQueue ?? 1000;
+        if (!Number.isInteger(maxQueue) || maxQueue < 0) {
+            throw new RangeError('maxQueue must be a non-negative integer');
+        }
+        this.options = { concurrency, maxQueue };
     }
     /** Check if at capacity */
     isFull() {
@@ -26,6 +37,9 @@ export class Bulkhead {
     }
     /** Execute function, respecting concurrency limit */
     async run(fn) {
+        if (this.running >= this.options.concurrency && this.queue.length >= this.options.maxQueue) {
+            return Promise.reject(new BulkheadFullError(this.queue.length));
+        }
         return new Promise((resolve, reject) => {
             this.queue.push({ fn, resolve, reject });
             this.drain();

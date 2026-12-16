@@ -26,6 +26,6 @@ export { isSecureRequest } from './http';
 // NEW from vant: Throttler
 export { Throttler, createThrottler } from './throttler';
 // NEW from vant: Bulkhead
-export { Bulkhead, createBulkhead } from './bulkhead';
+export { Bulkhead, BulkheadFullError, createBulkhead } from './bulkhead';
 // NEW: qosFetch - combined retry + timeout for fetch
 export { qosFetch } from './qos-fetch';

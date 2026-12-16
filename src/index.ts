@@ -27,7 +27,7 @@ export {
   CircuitBreaker,
   calculateDelay,
 } from './retry';
-export type { RetryOptions } from './retry';
+export type { RetryOptions, CircuitBreakerOptions } from './retry';
 
 export {
   withTimeout,
@@ -43,7 +43,7 @@ export { Throttler, createThrottler } from './throttler';
 export type { ThrottlerOptions, ThrottlerStats } from './throttler';
 
 // NEW from vant: Bulkhead
-export { Bulkhead, createBulkhead } from './bulkhead';
+export { Bulkhead, BulkheadFullError, createBulkhead } from './bulkhead';
 export type { BulkheadOptions, BulkheadStats } from './bulkhead';
 
 // NEW: qosFetch - combined retry + timeout for fetch

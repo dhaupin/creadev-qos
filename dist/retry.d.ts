@@ -47,6 +47,8 @@ export interface CircuitBreakerOptions {
     successThreshold?: number;
     /** Open duration in ms (default: 30000) */
     resetTimeoutMs?: number;
+    /** Max concurrent half-open probes (default: 1) */
+    halfOpenMaxCalls?: number;
 }
 type CircuitState = 'closed' | 'open' | 'half-open';
 /** Circuit breaker state */
@@ -55,6 +57,7 @@ export declare class CircuitBreaker {
     private failures;
     private successes;
     private nextAttempt;
+    private halfOpenCalls;
     private options;
     constructor(options?: CircuitBreakerOptions);
     /** Check if circuit allows execution */

@@ -10,6 +10,15 @@
 export interface BulkheadOptions {
   /** Max concurrent executions (default: 10) */
   concurrency?: number;
+  /** Max queued calls before rejecting (default: 1000; 0 disables queueing) */
+  maxQueue?: number;
+}
+
+export class BulkheadFullError extends Error {
+  constructor(readonly queued: number) {
+    super(`Bulkhead queue is full (${queued} waiting)`);
+    this.name = 'BulkheadFullError';
+  }
 }
 
 export interface BulkheadStats {
@@ -38,7 +47,11 @@ export class Bulkhead {
     if (!Number.isInteger(concurrency) || concurrency < 1) {
       throw new RangeError('concurrency must be a positive integer');
     }
-    this.options = { concurrency };
+    const maxQueue = options.maxQueue ?? 1000;
+    if (!Number.isInteger(maxQueue) || maxQueue < 0) {
+      throw new RangeError('maxQueue must be a non-negative integer');
+    }
+    this.options = { concurrency, maxQueue };
   }
 
   /** Check if at capacity */
@@ -48,6 +61,9 @@ export class Bulkhead {
 
   /** Execute function, respecting concurrency limit */
   async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.running >= this.options.concurrency && this.queue.length >= this.options.maxQueue) {
+      return Promise.reject(new BulkheadFullError(this.queue.length));
+    }
     return new Promise<T>((resolve, reject) => {
       this.queue.push({ fn, resolve, reject });
       this.drain();

@@ -9,6 +9,12 @@
 export interface BulkheadOptions {
     /** Max concurrent executions (default: 10) */
     concurrency?: number;
+    /** Max queued calls before rejecting (default: 1000; 0 disables queueing) */
+    maxQueue?: number;
+}
+export declare class BulkheadFullError extends Error {
+    readonly queued: number;
+    constructor(queued: number);
 }
 export interface BulkheadStats {
     running: number;

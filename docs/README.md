@@ -1,5 +1,7 @@
 # @creadev.org/qos docs
 
+Part of [Creadev](https://creadev.org).
+
 Shared quality-of-service primitives for weisync, Threadforge, migrare, and the
 rest of the struct family. The root [README](../README.md) has install and quick
 start; these pages cover the contracts and failure semantics.

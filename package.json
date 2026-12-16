@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/qos",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "type": "module",
   "description": "Shared QoS utilities - retry, timeout, circuit breaker, http utilities",
   "keywords": [

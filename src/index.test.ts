@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   withRetry, CircuitBreaker, calculateDelay, withTimeout, Throttler, Bulkhead,
-  qosFetch, fetchWithTimeout, isSecureRequest,
+  qosFetch, fetchWithTimeout, isSecureRequest, timeoutSignal, BulkheadFullError,
 } from '../src/index';
 
 describe('calculateDelay', () => {
@@ -225,3 +225,62 @@ describe('isSecureRequest', () => {
     expect(isSecureRequest({})).toBe(false);
   });
 });
+
+describe('edge hardening', () => {
+  it('rejects negative retries', async () => {
+    await expect(withRetry(async () => 1, { retries: -1 })).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it('rejects fractional retries', async () => {
+    await expect(withRetry(async () => 1, { retries: 1.5 })).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it('rejects a negative timeoutSignal', () => {
+    expect(() => timeoutSignal(-1)).toThrow(RangeError);
+  });
+
+  it('rejects an infinite withTimeout', async () => {
+    await expect(withTimeout(async () => 1, { ms: Infinity })).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it('rejects an infinite fetch timeout', async () => {
+    await expect(fetchWithTimeout('https://example.com', { timeoutMs: Infinity }))
+      .rejects.toBeInstanceOf(RangeError);
+  });
+
+  it('rejects a full bulkhead queue', async () => {
+    const b = new Bulkhead({ concurrency: 1, maxQueue: 0 });
+    let release!: () => void;
+    const first = b.run(() => new Promise<number>((resolve) => { release = () => resolve(1); }));
+    await expect(b.run(async () => 2)).rejects.toBeInstanceOf(BulkheadFullError);
+    release();
+    await first;
+  });
+
+  it('caps concurrent half-open probes', async () => {
+    const cb = new CircuitBreaker({
+      failureThreshold: 1,
+      successThreshold: 1,
+      resetTimeoutMs: 1,
+      halfOpenMaxCalls: 1,
+    });
+    await expect(cb.execute(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await new Promise((r) => setTimeout(r, 5));
+    let release!: () => void;
+    const probe = cb.execute(() => new Promise<number>((resolve) => { release = () => resolve(1); }));
+    await expect(cb.execute(async () => 2)).rejects.toThrow('Circuit open');
+    release();
+    await probe;
+  });
+
+  it('reads Forwarded, X-Forwarded-Ssl, and Front-End-Https', () => {
+    expect(isSecureRequest({ Forwarded: 'for=1.2.3.4;proto=https;by=5.6.7.8' })).toBe(true);
+    expect(isSecureRequest({ 'X-Forwarded-Ssl': 'on' })).toBe(true);
+    expect(isSecureRequest({ 'Front-End-Https': 'on' })).toBe(true);
+  });
+
+  it('rejects negative qosFetch retries', async () => {
+    await expect(qosFetch('https://example.com', { retries: -1 })).rejects.toBeInstanceOf(RangeError);
+  });
+});
+
