@@ -20,12 +20,12 @@
  *
  * ============================================================================
  */
-export { withRetry, retryable, CircuitBreaker, calculateDelay, } from './retry';
-export { withTimeout, timeoutSignal, fetchWithTimeout, } from './timeout';
-export { isSecureRequest } from './http';
+export { withRetry, retryable, CircuitBreaker, calculateDelay, } from './retry.js';
+export { withTimeout, timeoutSignal, fetchWithTimeout, } from './timeout.js';
+export { isSecureRequest } from './http.js';
 // NEW from vant: Throttler
-export { Throttler, createThrottler } from './throttler';
+export { Throttler, createThrottler } from './throttler.js';
 // NEW from vant: Bulkhead
-export { Bulkhead, BulkheadFullError, createBulkhead } from './bulkhead';
+export { Bulkhead, BulkheadFullError, createBulkhead } from './bulkhead.js';
 // NEW: qosFetch - combined retry + timeout for fetch
-export { qosFetch } from './qos-fetch';
+export { qosFetch } from './qos-fetch.js';

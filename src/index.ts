@@ -26,26 +26,26 @@ export {
   retryable,
   CircuitBreaker,
   calculateDelay,
-} from './retry';
-export type { RetryOptions, CircuitBreakerOptions } from './retry';
+} from './retry.js';
+export type { RetryOptions, CircuitBreakerOptions } from './retry.js';
 
 export {
   withTimeout,
   timeoutSignal,
   fetchWithTimeout,
-} from './timeout';
-export type { TimeoutOptions } from './timeout';
+} from './timeout.js';
+export type { TimeoutOptions } from './timeout.js';
 
-export { isSecureRequest } from './http';
+export { isSecureRequest } from './http.js';
 
 // NEW from vant: Throttler
-export { Throttler, createThrottler } from './throttler';
-export type { ThrottlerOptions, ThrottlerStats } from './throttler';
+export { Throttler, createThrottler } from './throttler.js';
+export type { ThrottlerOptions, ThrottlerStats } from './throttler.js';
 
 // NEW from vant: Bulkhead
-export { Bulkhead, BulkheadFullError, createBulkhead } from './bulkhead';
-export type { BulkheadOptions, BulkheadStats } from './bulkhead';
+export { Bulkhead, BulkheadFullError, createBulkhead } from './bulkhead.js';
+export type { BulkheadOptions, BulkheadStats } from './bulkhead.js';
 
 // NEW: qosFetch - combined retry + timeout for fetch
-export { qosFetch } from './qos-fetch';
-export type { QoSFetchOptions } from './qos-fetch';
+export { qosFetch } from './qos-fetch.js';
+export type { QoSFetchOptions } from './qos-fetch.js';

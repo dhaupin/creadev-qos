@@ -19,8 +19,8 @@
  * ```
  * ============================================================================
  */
-import { withRetry } from './retry';
-import { fetchWithTimeout } from './timeout';
+import { withRetry } from './retry.js';
+import { fetchWithTimeout } from './timeout.js';
 /** Default retryable status codes */
 const DEFAULT_RETRY_STATUSES = [408, 429, 500, 502, 503, 504];
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);

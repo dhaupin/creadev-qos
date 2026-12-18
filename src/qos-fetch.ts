@@ -20,8 +20,8 @@
  * ============================================================================
  */
 
-import { withRetry } from './retry';
-import { fetchWithTimeout, TimeoutOptions } from './timeout';
+import { withRetry } from './retry.js';
+import { fetchWithTimeout, TimeoutOptions } from './timeout.js';
 
 export interface QoSFetchOptions extends TimeoutOptions {
   /** Max retry attempts (default: 3) */

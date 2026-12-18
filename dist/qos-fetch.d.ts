@@ -19,7 +19,7 @@
  * ```
  * ============================================================================
  */
-import { TimeoutOptions } from './timeout';
+import { TimeoutOptions } from './timeout.js';
 export interface QoSFetchOptions extends TimeoutOptions {
     /** Max retry attempts (default: 3) */
     retries?: number;

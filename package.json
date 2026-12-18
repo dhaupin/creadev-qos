@@ -13,44 +13,96 @@
   "author": "dhaupin",
   "repository": "https://github.com/dhaupin/creadev-qos",
   "license": "MIT",
-  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "publishConfig": {
     "access": "public"
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
     },
     "./retry": {
-      "types": "./dist/retry.d.ts",
-      "import": "./dist/retry.js"
+      "import": {
+        "types": "./dist/retry.d.ts",
+        "default": "./dist/retry.js"
+      },
+      "require": {
+        "types": "./dist/cjs/retry.d.ts",
+        "default": "./dist/cjs/retry.js"
+      }
     },
     "./timeout": {
-      "types": "./dist/timeout.d.ts",
-      "import": "./dist/timeout.js"
+      "import": {
+        "types": "./dist/timeout.d.ts",
+        "default": "./dist/timeout.js"
+      },
+      "require": {
+        "types": "./dist/cjs/timeout.d.ts",
+        "default": "./dist/cjs/timeout.js"
+      }
     },
     "./bulkhead": {
-      "types": "./dist/bulkhead.d.ts",
-      "import": "./dist/bulkhead.js"
+      "import": {
+        "types": "./dist/bulkhead.d.ts",
+        "default": "./dist/bulkhead.js"
+      },
+      "require": {
+        "types": "./dist/cjs/bulkhead.d.ts",
+        "default": "./dist/cjs/bulkhead.js"
+      }
     },
     "./throttler": {
-      "types": "./dist/throttler.d.ts",
-      "import": "./dist/throttler.js"
+      "import": {
+        "types": "./dist/throttler.d.ts",
+        "default": "./dist/throttler.js"
+      },
+      "require": {
+        "types": "./dist/cjs/throttler.d.ts",
+        "default": "./dist/cjs/throttler.js"
+      }
     },
     "./qos-fetch": {
-      "types": "./dist/qos-fetch.d.ts",
-      "import": "./dist/qos-fetch.js"
+      "import": {
+        "types": "./dist/qos-fetch.d.ts",
+        "default": "./dist/qos-fetch.js"
+      },
+      "require": {
+        "types": "./dist/cjs/qos-fetch.d.ts",
+        "default": "./dist/cjs/qos-fetch.js"
+      }
     },
     "./http": {
-      "types": "./dist/http.d.ts",
-      "import": "./dist/http.js"
+      "import": {
+        "types": "./dist/http.d.ts",
+        "default": "./dist/http.js"
+      },
+      "require": {
+        "types": "./dist/cjs/http.d.ts",
+        "default": "./dist/cjs/http.js"
+      }
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "npm run build:esm && npm run build:cjs",
+    "build:esm": "tsc",
+    "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
     "test": "vitest",
     "ci:local": "bash scripts/ci-local.sh"
   },
